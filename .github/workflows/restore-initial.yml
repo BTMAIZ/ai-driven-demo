@@ -1,27 +1,27 @@
-# デモ用の状態に戻す（手動実行）
+# 初期状態に戻す（定期メンテナンス・手動実行）
 #
-# `src/` を `demo-baseline` タグの状態に戻すPRを作る。PRは管理者が承認・マージする。
+# `src/` を `v0-initial` タグの状態に戻すPRを作る。PRは管理者が承認・マージする。
 #   - 実行できるのは write 権限以上の人だけ（GitHub の仕様）
-#   - このPR（`demo/` で始まるブランチ）では AIレビュー（WF4）は動かない
-#   - アプリ本体を変更したら、`demo-baseline` タグも作り直すこと（手順は docs/demo.md）
-name: "デモ用の状態に戻す"
+#   - `maintenance/` で始まるブランチのPRでは、AIレビュー（WF4）は動かない
+name: "初期状態に戻す"
 
 on:
   workflow_dispatch:
 
 concurrency:
-  group: demo-reset
+  group: restore-initial
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  reset:
+  restore:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      BRANCH: demo/reset-${{ github.run_number }}
+      BRANCH: maintenance/restore-${{ github.run_number }}
+      TAG: v0-initial
     steps:
       - id: app-token
         uses: actions/create-github-app-token@v3
@@ -38,41 +38,41 @@ jobs:
           fetch-tags: true
           token: ${{ steps.app-token.outputs.token }}
 
-      - name: src/ を demo-baseline の状態に戻す
-        id: reset
+      - name: src/ を初期状態に戻す
+        id: restore
         env:
           BOT_ID: ${{ vars.AI_BOT_ID }}
           BOT_LOGIN: ${{ vars.AI_BOT_LOGIN }}
         run: |
-          git rev-parse --verify --quiet "refs/tags/demo-baseline" > /dev/null \
-            || { echo "::error::demo-baseline タグがありません"; exit 1; }
+          git rev-parse --verify --quiet "refs/tags/$TAG" > /dev/null \
+            || { echo "::error::$TAG タグがありません"; exit 1; }
           git switch -c "$BRANCH"
           git rm -r -q src
-          git checkout demo-baseline -- src
+          git checkout "$TAG" -- src
           if git diff --cached --quiet; then
-            echo "すでにデモ用の状態です"
+            echo "すでに初期状態です"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "$BOT_LOGIN"
           git config user.email "${BOT_ID}+${BOT_LOGIN}@users.noreply.github.com"
-          git commit -q -m "デモ用の状態に戻す"
+          git commit -q -m "定期メンテナンス：初期状態に戻す"
           git push -q origin "$BRANCH"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: PRを作成
         id: pr
-        if: steps.reset.outputs.changed == 'true'
+        if: steps.restore.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           {
-            echo "デモを始める前に、アプリをデモ用の状態に戻します（\`src/\` を \`demo-baseline\` タグの状態にそろえる）。"
+            echo "定期メンテナンスとして、\`src/\` を \`$TAG\` の状態に戻します。"
             echo
-            echo "**管理者の方へ：** CIが通ったら承認・マージしてください。マージ後にデモを始められます。"
+            echo "**管理者の方へ：** CIが通ったら承認・マージしてください。"
           } > "$RUNNER_TEMP/body.md"
           url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
-            --title "デモ用の状態に戻す" --body-file "$RUNNER_TEMP/body.md")
+            --title "定期メンテナンス：初期状態に戻す" --body-file "$RUNNER_TEMP/body.md")
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "### PR: $url" >> "$GITHUB_STEP_SUMMARY"
 
@@ -81,4 +81,4 @@ jobs:
         uses: ./.github/actions/notify
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          text: "🔄 *デモ用の状態に戻すPRを作成しました*\n<${{ steps.pr.outputs.url }}|PRを開いて承認・マージ>"
+          text: "🔧 *定期メンテナンスのPRを作成しました*\n<${{ steps.pr.outputs.url }}|PRを開いて承認・マージ>"

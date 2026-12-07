@@ -42,3 +42,6 @@ next-env.d.ts
 
 # AIワークフローが一時的に使う作業ファイル
 /.ai-context/
+
+# ローカル専用のClaude Code設定（コミットしない）
+CLAUDE.local.md

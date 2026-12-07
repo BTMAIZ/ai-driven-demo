@@ -1,13 +1,13 @@
 name: 実行者の権限確認
 description: >-
   ラベルを付けた人・コメントした人などが、このリポジトリに write 以上の権限を持つか確認する。
-  allow-bot が true のときは、このデモ専用の GitHub App（vars.AI_BOT_LOGIN）も許可する。
+  allow-bot が true のときは、このリポジトリ専用の GitHub App（vars.AI_BOT_LOGIN）も許可する。
 inputs:
   login:
     description: 確認するユーザー名
     required: true
   bot-login:
-    description: このデモ専用 GitHub App のボット名（例 my-app[bot]）
+    description: このリポジトリ専用 GitHub App のボット名（例 my-app[bot]）
     required: false
     default: ""
   allow-bot:

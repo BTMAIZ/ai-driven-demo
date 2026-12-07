@@ -4,7 +4,7 @@ const MAX_LENGTH = 2000;
  * 画面の「フィードバック」から呼ばれる。
  * GitHub への連携（repository_dispatch → WF1-2）は、サーバーの環境変数が設定されているときだけ行う。
  *   FEEDBACK_GITHUB_TOKEN : repository_dispatch を送れるトークン（Secrets/アプリ設定で管理。コードに書かない）
- *   FEEDBACK_GITHUB_REPO  : 例 BTMAIZ/ai-driven-demo
+ *   FEEDBACK_GITHUB_REPO  : 例 owner/repo
  */
 export async function POST(request: Request) {
   let body: { message?: unknown; page?: unknown };
