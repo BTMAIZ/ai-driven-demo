@@ -134,7 +134,8 @@ issue起点でAIが「原因分析 → 実装計画 → PR作成 → レビュ�
 | Secret | `AI_APP_PRIVATE_KEY` | 専用GitHub Appの秘密鍵（.pem の中身） |
 | Secret | `SLACK_WEBHOOK_URL` | 任意。Slack Incoming Webhook。未設定なら通知しない |
 | Variable | `AI_APP_CLIENT_ID` | 専用GitHub AppのClient ID |
-| Variable | `AI_BOT_LOGIN` | 専用GitHub Appのボット名（例 `xxx[bot]`） |
+| Variable | `AI_BOT_LOGIN` | 専用GitHub Appのボット名（例 `xxx[bot]`）。AIのコミット作成者名にも使う |
+| Variable | `AI_BOT_ID` | 専用GitHub AppのボットのユーザーID（`gh api "users/<ボット名をURLエンコード>" --jq .id`）。AIのコミット作成者（noreply メール）に使う |
 | Variable | `CLAUDE_MODEL` | 任意。既定は `claude-sonnet-5-5` |
 
 設定が足りないあいだは、AIワークフローは警告を出してスキップする（失敗にはしない）。
@@ -150,6 +151,14 @@ issue起点でAIが「原因分析 → 実装計画 → PR作成 → レビュ�
 | `ai:loop-limit` | 自動修正が上限（3回）に到達 |
 
 ラベルは `scripts/setup-labels.sh` で作成する。
+
+## デモの運用
+
+- 手順は [docs/demo.md](docs/demo.md)
+- デモ前に Actions の「デモ用の状態に戻す」（`demo-reset.yml`）を実行し、作られたPRをマージする。`src/` が `demo-baseline` タグの状態に戻る
+- `demo/` で始まるブランチのPRでは、AIレビュー（WF4）は動かない
+- `src/` を変更したら `demo-baseline` タグも作り直す（docs/demo.md）
+- AIレビュー（WF4）は、境界値のテストがない修正を request_changes にする。人からの修正依頼は PR に `/ai-fix ○○` とコメントする（WF5）
 
 ## 開発コマンド
 

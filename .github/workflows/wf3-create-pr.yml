@@ -101,6 +101,9 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app-token.outputs.token }}
+          # コミット作成者を専用App名義にする（Variables で管理）
+          bot_id: ${{ vars.AI_BOT_ID || '41898282' }}
+          bot_name: ${{ vars.AI_BOT_LOGIN || 'github-actions[bot]' }}
           prompt: |
             あなたはこのリポジトリ（備品予約アプリ）の開発者です。issue #${{ github.event.issue.number }} を、承認済みの実装計画に沿って実装してください。
 
