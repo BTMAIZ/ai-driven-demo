@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "備品予約（AI駆動開発デモ）",
-  description: "AI駆動開発デモ用のサンプルアプリ",
+  title: "備品予約",
+  description: "社内の共用備品の予約",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

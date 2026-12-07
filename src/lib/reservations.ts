@@ -65,7 +65,7 @@ export function validateReservation(
   return { ok: true };
 }
 
-// デモ用のインメモリ保存（サーバー再起動で消える）
+// インメモリ保存（サーバー再起動で消える）
 const globalStore = globalThis as unknown as { __reservations?: Reservation[] };
 
 function store(): Reservation[] {

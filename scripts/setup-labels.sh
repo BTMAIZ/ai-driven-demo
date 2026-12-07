@@ -2,7 +2,7 @@
 # AIワークフローで使うラベルを作成・更新する（何度実行してもよい）
 # 使い方: scripts/setup-labels.sh [owner/repo]
 set -euo pipefail
-REPO="${1:-BTMAIZ/ai-driven-demo}"
+REPO="${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
 
 label() {
   gh label create "$1" --repo "$REPO" --color "$2" --description "$3" --force
