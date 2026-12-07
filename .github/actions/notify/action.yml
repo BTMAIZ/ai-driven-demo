@@ -1,0 +1,26 @@
+name: 通知
+description: >-
+  Slack の Incoming Webhook に通知する。webhook-url が空なら何もしない。
+  通知先を Teams などに替えるときは、このファイルだけ差し替える。
+inputs:
+  webhook-url:
+    required: false
+    default: ""
+  text:
+    description: 通知する本文（Slack の mrkdwn）
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        WEBHOOK_URL: ${{ inputs.webhook-url }}
+        TEXT: ${{ inputs.text }}
+      run: |
+        if [ -z "$WEBHOOK_URL" ]; then
+          echo "通知先が未設定のためスキップ"
+          exit 0
+        fi
+        jq -n --arg text "$TEXT" '{text: $text}' \
+          | curl -sS -f -X POST -H 'Content-Type: application/json' --data @- "$WEBHOOK_URL" > /dev/null \
+          || echo "::warning::通知の送信に失敗しました"

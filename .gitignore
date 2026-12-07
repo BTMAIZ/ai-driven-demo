@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# AIワークフローが一時的に使う作業ファイル
+/.ai-context/
