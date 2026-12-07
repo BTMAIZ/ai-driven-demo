@@ -19,6 +19,13 @@ claude.ai側の会話（壁打ち・設計担当）と状況を共有するた�
   - 次にやること：
   ```
 - 決定事項が変わったら、このファイルも更新する
+- 時刻は推測せず、実行環境で取得する（例：PowerShell `Get-Date -Format "yyyy-MM-dd HH:mm"`）
+
+## 指示の受け取り方
+
+- claude.ai側からの指示は、`進捗ログ.md` と同じフォルダの `指示.md` に書かれる（常に最新の指示だけ）
+- ユーザーに「指示見て」と言われたら `指示.md` を読んで実行し、進捗ログに「指示 #番号 を受領」と書いてから作業する
+- すでに受領済みの番号なら、やり直さずにその旨だけ返す
 
 ## 1. 目的
 
@@ -36,7 +43,7 @@ issue起点でAIが「原因分析 → 実装計画 → PR作成 → レビュ�
 | Claudeの利用経路 | Anthropic API（`anthropics/claude-code-action@v1`） |
 | 通知 | デモ専用の無料Slackワークスペース ＋ Incoming Webhook |
 | 承認 | GitHub上のラベル操作（3か所） |
-| リポジトリ | `BTMAIZ/ai-driven-demo` |
+| リポジトリ | `BTMAIZ/ai-driven-demo`（**public**。組織が無料プランのため、Branch Protection・CodeQL を使うには public が必要） |
 | 作業分担 | claude.ai＝壁打ち・設計・デモ台本／Claude Code＝実装 |
 
 ## 3. ワークフロー
@@ -76,8 +83,18 @@ issue起点でAIが「原因分析 → 実装計画 → PR作成 → レビュ�
 | WF3 | 管理者が `claude` ラベルを付けたとき | ブランチ作成・PR作成 |
 | WF4/5 | PR作成時／修正依頼時 | レビュー・追加コミット（ループ最大3回） |
 
+### publicリポジトリ向けの安全策（WF2〜WF5共通）
+- AIが動くのは、write権限以上のメンバー（`author_association` が OWNER / MEMBER / COLLABORATOR）が作ったissue・PR・コメント、write権限以上の人が付けたラベル、このデモ専用GitHub App（`vars.AI_BOT_LOGIN`）の操作のときだけ
+- ワークフローの `if:` 条件と `.github/actions/check-actor`（ラベルを付けた人の権限をAPIで確認）の二重で判定し、さらに `claude-code-action` 標準の権限チェックも効かせる
+- 外部の人のissue・コメント、forkからのPRではAIを動かさない（外部の人のissueは、管理者が `ai:analyze` を付けたときだけ解析する）
+- AIに渡すissue・コメントはワークフロー側で集め、write権限以上の人と専用Appのコメントだけにしぼる。AIには `gh` コマンドを渡さない
+- WF2・WF4のAIは読み取りのみ。コメント投稿・ラベル操作・PR作成はワークフローのステップが行う
+- 専用Appには Workflows 権限を与えない（AIは `.github/workflows` を変更できない）
+- お客様名・社内情報・キーをコードやissueに書かない。キーは GitHub Secrets のみ
+
 ### 承認
 - 3か所ともラベル操作。ラベルを付けられる人はリポジトリ権限で管理者に絞る
+- `claude` ラベル（実装計画の承認）は人が付けたときだけ有効（ボットが付けても WF3 は動かない）
 - Slackボタンでの承認は第2段階（Azure Functionsが必要）
 
 ### Azureアラート → GitHub
@@ -109,11 +126,37 @@ issue起点でAIが「原因分析 → 実装計画 → PR作成 → レビュ�
 - [ ] BTMAIZ組織での専用GitHub App作成（ユーザー）
 - [ ] Anthropic APIキーの発行と利用上限の設定（ユーザー）
 
+## AIワークフローの設定
+
+| 種類 | 名前 | 内容 |
+|---|---|---|
+| Secret | `ANTHROPIC_API_KEY` | Anthropic APIキー（Consoleで利用上限を設定） |
+| Secret | `AI_APP_PRIVATE_KEY` | 専用GitHub Appの秘密鍵（.pem の中身） |
+| Secret | `SLACK_WEBHOOK_URL` | 任意。Slack Incoming Webhook。未設定なら通知しない |
+| Variable | `AI_APP_CLIENT_ID` | 専用GitHub AppのClient ID |
+| Variable | `AI_BOT_LOGIN` | 専用GitHub Appのボット名（例 `xxx[bot]`） |
+| Variable | `CLAUDE_MODEL` | 任意。既定は `claude-sonnet-5-5` |
+
+設定が足りないあいだは、AIワークフローは警告を出してスキップする（失敗にはしない）。
+
+| ラベル | 意味 |
+|---|---|
+| `alert:pending` | Azureアラートから起票、管理者の起票承認待ち（WF2は動かない） |
+| `ai:analyze` | 付けるとWF2が解析（外部の人のissueや再解析用） |
+| `ai:plan-ready` | 実装計画ができた（承認待ち） |
+| `claude` | 実装計画の承認 → WF3 |
+| `ai:needs-fix` | AIレビューで要修正 → WF5 |
+| `ai:review-ok` | AIレビューOK（マージ承認待ち） |
+| `ai:loop-limit` | 自動修正が上限（3回）に到達 |
+
+ラベルは `scripts/setup-labels.sh` で作成する。
+
 ## 開発コマンド
 
 ```bash
 npm install
 npm run dev     # http://localhost:3000
 npm run lint
+npm test        # vitest
 npm run build
 ```

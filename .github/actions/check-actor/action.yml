@@ -1,0 +1,49 @@
+name: 実行者の権限確認
+description: >-
+  ラベルを付けた人・コメントした人などが、このリポジトリに write 以上の権限を持つか確認する。
+  allow-bot が true のときは、このデモ専用の GitHub App（vars.AI_BOT_LOGIN）も許可する。
+inputs:
+  login:
+    description: 確認するユーザー名
+    required: true
+  bot-login:
+    description: このデモ専用 GitHub App のボット名（例 my-app[bot]）
+    required: false
+    default: ""
+  allow-bot:
+    description: 専用 GitHub App を許可するか
+    required: false
+    default: "false"
+  token:
+    description: 権限確認に使うトークン
+    required: true
+outputs:
+  trusted:
+    description: 許可された実行者なら "true"
+    value: ${{ steps.check.outputs.trusted }}
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        LOGIN: ${{ inputs.login }}
+        BOT_LOGIN: ${{ inputs.bot-login }}
+        ALLOW_BOT: ${{ inputs.allow-bot }}
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+      run: |
+        trusted=false
+        if [ "$ALLOW_BOT" = "true" ] && [ -n "$BOT_LOGIN" ] && [ "$LOGIN" = "$BOT_LOGIN" ]; then
+          trusted=true
+        elif [[ "$LOGIN" != *"[bot]" ]]; then
+          perm=$(gh api "repos/$REPO/collaborators/$LOGIN/permission" --jq .permission 2>/dev/null || echo none)
+          case "$perm" in
+            admin|maintain|write) trusted=true ;;
+          esac
+          echo "permission of $LOGIN: $perm"
+        fi
+        if [ "$trusted" != "true" ]; then
+          echo "::notice::$LOGIN には実行権限がないため、AIは動かしません"
+        fi
+        echo "trusted=$trusted" >> "$GITHUB_OUTPUT"

@@ -1,0 +1,36 @@
+name: AI設定の確認
+description: AIワークフローに必要なSecrets/Variablesがそろっているか確認する。足りなければ configured=false を返す（エラーにはしない）
+inputs:
+  anthropic-api-key:
+    required: false
+    default: ""
+  app-client-id:
+    required: false
+    default: ""
+  app-private-key:
+    required: false
+    default: ""
+outputs:
+  configured:
+    description: すべてそろっていれば "true"
+    value: ${{ steps.check.outputs.configured }}
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        HAS_KEY: ${{ inputs.anthropic-api-key != '' }}
+        HAS_APP_ID: ${{ inputs.app-client-id != '' }}
+        HAS_APP_KEY: ${{ inputs.app-private-key != '' }}
+      run: |
+        missing=()
+        [ "$HAS_KEY" = "true" ] || missing+=("secrets.ANTHROPIC_API_KEY")
+        [ "$HAS_APP_ID" = "true" ] || missing+=("vars.AI_APP_CLIENT_ID")
+        [ "$HAS_APP_KEY" = "true" ] || missing+=("secrets.AI_APP_PRIVATE_KEY")
+        if [ ${#missing[@]} -gt 0 ]; then
+          echo "::warning::AIワークフローの設定が未完了のためスキップします（不足: ${missing[*]}）"
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+        fi
