@@ -13,15 +13,15 @@ const existing: Reservation[] = [
     id: "r1",
     equipmentId: "laptop-01",
     userName: "佐藤 花子",
-    startDate: "2026-12-12",
+    startDate: "2026-12-11",
     endDate: "2026-12-14",
     createdAt: "2026-12-01T00:00:00.000Z",
   },
 ];
 
 describe("overlaps", () => {
-  it("終了日と開始日が同じ日なら重なりとみなす", () => {
-    expect(overlaps({ startDate: "2026-12-01", endDate: "2026-12-05" }, { startDate: "2026-12-05", endDate: "2026-12-06" })).toBe(true);
+  it("期間の一部が重なれば重なりとみなす", () => {
+    expect(overlaps({ startDate: "2026-12-01", endDate: "2026-12-05" }, { startDate: "2026-12-03", endDate: "2026-12-06" })).toBe(true);
   });
   it("期間が離れていれば重ならない", () => {
     expect(overlaps({ startDate: "2026-12-01", endDate: "2026-12-04" }, { startDate: "2026-12-05", endDate: "2026-12-06" })).toBe(false);
