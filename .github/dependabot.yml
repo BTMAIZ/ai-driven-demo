@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # TypeScript のメジャー更新は、typescript-eslint などの対応を待ってから手動で上げる
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # @types/node は実行環境（Azure App Service）の Node.js LTS に合わせて手動で上げる
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
