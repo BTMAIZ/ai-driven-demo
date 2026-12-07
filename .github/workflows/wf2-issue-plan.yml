@@ -41,7 +41,7 @@ jobs:
       - id: config
         uses: ./.github/actions/check-config
         with:
-          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           app-client-id: ${{ vars.AI_APP_CLIENT_ID }}
           app-private-key: ${{ secrets.AI_APP_PRIVATE_KEY }}
 
@@ -81,7 +81,7 @@ jobs:
         if: steps.actor.outputs.trusted == 'true'
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app-token.outputs.token }}
           allowed_bots: ${{ vars.AI_BOT_LOGIN }}
           prompt: |

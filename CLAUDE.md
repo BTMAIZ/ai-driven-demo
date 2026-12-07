@@ -40,7 +40,7 @@ issue起点でAIが「原因分析 → 実装計画 → PR作成 → レビュ�
 | 対象アプリ | デモ用サンプルアプリ（社内備品の予約アプリ） |
 | 技術 | TypeScript / Next.js（App Router, `src/`, Tailwind CSS） |
 | デプロイ・監視 | Azure App Service ＋ Application Insights |
-| Claudeの利用経路 | Anthropic API（`anthropics/claude-code-action@v1`） |
+| Claudeの利用経路 | `anthropics/claude-code-action@v1`。**デモ段階はClaudeの契約（Team/Enterprise）のOAuthトークン**（`claude setup-token` で発行）。本格運用（お客様導入）では Anthropic APIキー または Microsoft Foundry に戻す |
 | 通知 | デモ専用の無料Slackワークスペース ＋ Incoming Webhook |
 | 承認 | GitHub上のラベル操作（3か所） |
 | リポジトリ | `BTMAIZ/ai-driven-demo`（**public**。組織が無料プランのため、Branch Protection・CodeQL を使うには public が必要） |
@@ -108,7 +108,7 @@ issue起点でAIが「原因分析 → 実装計画 → PR作成 → レビュ�
 
 - **ワークフロー連鎖**：`GITHUB_TOKEN` で作ったissue/PRからは次のWFが起動しない → BTMAIZ組織の専用GitHub Appのトークンを使う（Contents / Issues / Pull requests）
 - **プロンプトインジェクション**：外部FBの文章をAIが読む。WF2は読み取り専用、書き込みはWF3以降かつ承認後に限定
-- **費用**：APIキーにAnthropic Consoleで利用上限を設定
+- **費用**：デモはClaude契約の利用枠を使う（従量課金なし）。本格運用でAPIキーにする場合は Anthropic Console で利用上限を設定する
 - **無限ループ防止**：WF4/5に回数上限
 - **他社資料**：構成は参考のみ。ロゴ・文言・図は使わない
 
@@ -124,13 +124,13 @@ issue起点でAIが「原因分析 → 実装計画 → PR作成 → レビュ�
 
 - [ ] デモ用Slackワークスペースの作成（ユーザー）
 - [ ] BTMAIZ組織での専用GitHub App作成（ユーザー）
-- [ ] Anthropic APIキーの発行と利用上限の設定（ユーザー）
+- [ ] `claude setup-token` でOAuthトークンを発行し、Secret `CLAUDE_CODE_OAUTH_TOKEN` に登録（ユーザー）
 
 ## AIワークフローの設定
 
 | 種類 | 名前 | 内容 |
 |---|---|---|
-| Secret | `ANTHROPIC_API_KEY` | Anthropic APIキー（Consoleで利用上限を設定） |
+| Secret | `CLAUDE_CODE_OAUTH_TOKEN` | デモ用。`claude setup-token` で発行したClaude契約のOAuthトークン（本格運用では `ANTHROPIC_API_KEY` か Foundry に切り替える） |
 | Secret | `AI_APP_PRIVATE_KEY` | 専用GitHub Appの秘密鍵（.pem の中身） |
 | Secret | `SLACK_WEBHOOK_URL` | 任意。Slack Incoming Webhook。未設定なら通知しない |
 | Variable | `AI_APP_CLIENT_ID` | 専用GitHub AppのClient ID |
