@@ -1,7 +1,7 @@
 name: AI設定の確認
 description: AIワークフローに必要なSecrets/Variablesがそろっているか確認する。足りなければ configured=false を返す（エラーにはしない）
 inputs:
-  anthropic-api-key:
+  claude-oauth-token:
     required: false
     default: ""
   app-client-id:
@@ -20,12 +20,12 @@ runs:
     - id: check
       shell: bash
       env:
-        HAS_KEY: ${{ inputs.anthropic-api-key != '' }}
+        HAS_KEY: ${{ inputs.claude-oauth-token != '' }}
         HAS_APP_ID: ${{ inputs.app-client-id != '' }}
         HAS_APP_KEY: ${{ inputs.app-private-key != '' }}
       run: |
         missing=()
-        [ "$HAS_KEY" = "true" ] || missing+=("secrets.ANTHROPIC_API_KEY")
+        [ "$HAS_KEY" = "true" ] || missing+=("secrets.CLAUDE_CODE_OAUTH_TOKEN")
         [ "$HAS_APP_ID" = "true" ] || missing+=("vars.AI_APP_CLIENT_ID")
         [ "$HAS_APP_KEY" = "true" ] || missing+=("secrets.AI_APP_PRIVATE_KEY")
         if [ ${#missing[@]} -gt 0 ]; then
