@@ -28,12 +28,12 @@ function isValidDate(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-/** 期間が1日でも重なっていれば true（終了日を含む） */
+/** 終了日を含めて1日でも重なっていれば true（終了日と開始日が同じ日も重なり） */
 export function overlaps(
   a: { startDate: string; endDate: string },
   b: { startDate: string; endDate: string },
 ): boolean {
-  return a.startDate < b.endDate && b.startDate < a.endDate;
+  return a.startDate <= b.endDate && b.startDate <= a.endDate;
 }
 
 export function validateReservation(
