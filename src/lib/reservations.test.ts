@@ -62,6 +62,13 @@ describe("validateReservation", () => {
   it("前の人の返却日と同じ日から始まる予約はエラー", () => {
     expect(validateReservation({ ...base, startDate: "2026-12-12", endDate: "2026-12-14" }, issue17).ok).toBe(false);
   });
+  it("重なりのエラーに既存予約の期間（開始日〜終了日）が含まれる", () => {
+    const result = validateReservation({ ...base, startDate: "2026-12-12", endDate: "2026-12-14" }, issue17);
+    expect(result).toEqual({
+      ok: false,
+      error: "この期間はすでに予約があります（2026-12-10〜2026-12-12）",
+    });
+  });
   it("返却日の翌日から始まる予約は受け付ける", () => {
     expect(validateReservation({ ...base, startDate: "2026-12-13", endDate: "2026-12-14" }, issue17)).toEqual({ ok: true });
   });
