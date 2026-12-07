@@ -33,7 +33,7 @@ export function overlaps(
   a: { startDate: string; endDate: string },
   b: { startDate: string; endDate: string },
 ): boolean {
-  return a.startDate <= b.endDate && b.startDate <= a.endDate;
+  return a.startDate < b.endDate && b.startDate < a.endDate;
 }
 
 export function validateReservation(
