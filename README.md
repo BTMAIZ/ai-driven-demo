@@ -16,6 +16,11 @@ http://localhost:3000 を開きます。
 
 ## テスト
 
+テストには vitest を使っています。
+
+- lint：`npm run lint`
+- ビルド：`npm run build`
+
 ```bash
 npm test
 ```
