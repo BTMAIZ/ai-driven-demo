@@ -13,3 +13,9 @@ npm run dev
 ```
 
 http://localhost:3000 を開きます。
+
+## テスト
+
+```bash
+npm test
+```
