@@ -1,0 +1,128 @@
+# WF1-1a：Azure のアラート → 「起票承認待ち」の issue を作る
+#
+# Azure Monitor のアクショングループ → Azure Functions（azure/alert-relay）→ repository_dispatch（azure-alert）で起動する。
+# repository_dispatch を送れるのは、このリポジトリに書き込み権限を持つトークンだけ。
+#
+# - 新しい issue には `alert:pending` を付ける（このラベルの間は WF2 は動かない）
+# - 同じアラートルールの未クローズ issue があれば、新しい issue は作らずにコメントで追記する
+# - AI は使わない。issue の作成はワークフローのステップが専用 App のトークンで行う
+name: "WF1-1a: アラート → 起票承認待ち"
+
+on:
+  repository_dispatch:
+    types: [azure-alert]
+
+concurrency:
+  group: wf1-1a-alert
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  create-issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: config
+        uses: ./.github/actions/check-config
+        with:
+          claude-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          app-client-id: ${{ vars.AI_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.AI_APP_PRIVATE_KEY }}
+
+      - id: app-token
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.AI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AI_APP_PRIVATE_KEY }}
+          permission-issues: write
+
+      # アラートの内容は環境変数で受け取り、シェルに直接埋め込まない
+      - name: issue を作成（または追記）
+        id: issue
+        if: steps.config.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ALERT_RULE: ${{ github.event.client_payload.alert_rule }}
+          DESCRIPTION: ${{ github.event.client_payload.description }}
+          SEVERITY: ${{ github.event.client_payload.severity }}
+          FIRED_AT: ${{ github.event.client_payload.fired_at }}
+          TARGET: ${{ github.event.client_payload.target_resource }}
+          TARGET_TYPE: ${{ github.event.client_payload.target_resource_type }}
+          SIGNAL: ${{ github.event.client_payload.signal_type }}
+          PORTAL_URL: ${{ github.event.client_payload.portal_url }}
+        run: |
+          # 値の形を確認（想定外の文字は落とす）
+          rule=$(printf '%s' "$ALERT_RULE" | tr -cd 'A-Za-z0-9._-' | cut -c1-80)
+          fired=$(printf '%s' "$FIRED_AT" | tr -cd '0-9TZ:.+-' | cut -c1-40)
+          if [ -z "$rule" ] || [ -z "$fired" ]; then
+            echo "::error::アラートの内容が不足しています"
+            exit 1
+          fi
+          desc=$(printf '%s' "$DESCRIPTION" | tr -d '\r\n`<>' | cut -c1-200)
+          sev=$(printf '%s' "$SEVERITY" | tr -cd 'A-Za-z0-9' | cut -c1-10)
+          target=$(printf '%s' "$TARGET" | tr -cd 'A-Za-z0-9._-' | cut -c1-80)
+          ttype=$(printf '%s' "$TARGET_TYPE" | tr -cd 'A-Za-z0-9./-' | cut -c1-80)
+          signal=$(printf '%s' "$SIGNAL" | tr -cd 'A-Za-z0-9' | cut -c1-20)
+          portal="https://portal.azure.com/"
+          case "$PORTAL_URL" in https://portal.azure.com/*) portal=$(printf '%s' "$PORTAL_URL" | tr -d ' "<>`' | cut -c1-300) ;; esac
+          fired_jst=$(TZ=Asia/Tokyo date -d "$fired" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$fired")
+
+          # 同じアラートルールの未クローズ issue を探す（起票承認待ち・承認済み）
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "alert:pending" --json number,body --limit 50 \
+            | jq -r --arg m "<!-- azure-alert-rule: $rule -->" '[.[] | select(.body | contains($m))][0].number // empty')
+          if [ -z "$existing" ]; then
+            existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "alert:approved" --json number,body --limit 50 \
+              | jq -r --arg m "<!-- azure-alert-rule: $rule -->" '[.[] | select(.body | contains($m))][0].number // empty')
+          fi
+
+          if [ -n "$existing" ]; then
+            {
+              echo "🔔 同じアラートが再び発生しました"
+              echo
+              echo "| 項目 | 内容 |"
+              echo "|---|---|"
+              echo "| 発生時刻（日本時間） | $fired_jst |"
+              echo "| 重大度 | $sev |"
+            } > "$RUNNER_TEMP/comment.md"
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md" > /dev/null
+            echo "number=$existing" >> "$GITHUB_OUTPUT"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          title="【アラート】${desc:-$rule}"
+          {
+            echo "<!-- azure-alert-rule: $rule -->"
+            echo "<!-- azure-alert-fired: $fired -->"
+            echo "## Azure のアラートが発生しました"
+            echo
+            echo "| 項目 | 内容 |"
+            echo "|---|---|"
+            echo "| アラートルール | \`$rule\` |"
+            echo "| 内容 | $desc |"
+            echo "| 発生時刻（日本時間） | $fired_jst |"
+            echo "| 重大度 | $sev |"
+            echo "| 対象 | \`$target\`（$ttype） |"
+            echo "| 種類 | $signal |"
+            echo "| Azure ポータル | [アラート一覧]($portal) |"
+            echo
+            echo "---"
+            echo "**管理者の方へ：** 対応が必要なら \`alert:approved\` ラベルを付けてください。AI が Application Insights の失敗した要求・例外を整理してこの issue を書き直し、そのあと解析（WF2）に進みます。"
+            echo "対応が不要（誤検知など）なら、この issue を閉じてください。"
+          } > "$RUNNER_TEMP/issue.md"
+          url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/issue.md" --label "alert:pending")
+          echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+      - name: 通知（起票承認待ち）
+        if: steps.issue.outputs.created == 'true'
+        uses: ./.github/actions/notify
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          text: "🚨 *Azure のアラートから issue を作成しました（起票承認待ち）* #${{ steps.issue.outputs.number }}\n<${{ steps.issue.outputs.url }}|issueを開く> → 対応が必要なら `alert:approved` を付与"
