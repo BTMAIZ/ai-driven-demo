@@ -63,7 +63,8 @@ jobs:
             echo "::error::アラートの内容が不足しています"
             exit 1
           fi
-          desc=$(printf '%s' "$DESCRIPTION" | tr -d '\r\n`<>' | cut -c1-200)
+          # 表やメンションを崩さないよう | と @ も落とす
+          desc=$(printf '%s' "$DESCRIPTION" | tr -d '\r\n`<>|@' | cut -c1-200)
           sev=$(printf '%s' "$SEVERITY" | tr -cd 'A-Za-z0-9' | cut -c1-10)
           target=$(printf '%s' "$TARGET" | tr -cd 'A-Za-z0-9._-' | cut -c1-80)
           ttype=$(printf '%s' "$TARGET_TYPE" | tr -cd 'A-Za-z0-9./-' | cut -c1-80)
