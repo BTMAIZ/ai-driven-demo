@@ -189,7 +189,7 @@ jobs:
           RULE: ${{ steps.alert.outputs.rule }}
           FIRED: ${{ steps.alert.outputs.fired }}
         run: |
-          title=$(echo "$OUTPUT" | jq -r '.title' | head -n1 | cut -c1-120)
+          title=$(echo "$OUTPUT" | jq -r '.title | gsub("[\r\n]"; " ") | .[0:80]')
           case "$title" in "【アラート】"*) ;; *) title="【アラート】$title" ;; esac
           {
             echo "<!-- azure-alert-rule: $RULE -->"

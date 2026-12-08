@@ -10,6 +10,7 @@ label() {
 
 label "alert:pending"  "D93F0B" "【承認待ち】Azureアラートから自動起票。管理者が確認して起票を承認する"
 label "alert:approved" "0E8A16" "【承認】起票を承認。AIがアラート情報（失敗した要求・例外）を整理し、解析（WF2）へ進める"
+label "source:feedback" "BFDADC" "アプリのフィードバックから起票（WF1-2）"
 label "ai:analyze"     "C5DEF5" "付けるとAIがissueを解析して実装計画をコメントする（WF2）"
 label "ai:plan-ready"  "FBCA04" "【承認待ち】AIの実装計画ができた。OKなら claude ラベルを付ける"
 label "ai:needs-spec" "D4C5F9" "要件の確認待ち。docs/ の要件を追加・確定してから ai:analyze を付け直す"

@@ -1,10 +1,22 @@
+import { clientKey, createRateLimiter, type RateLimiter } from "@/lib/rateLimit";
+
 const MAX_LENGTH = 2000;
 
+// 送信回数の制限（REQ-004）。メモリ上で数える（サーバー1台の前提）
+const g = globalThis as unknown as {
+  __feedbackLimiters?: { perClient: RateLimiter; global: RateLimiter };
+};
+const limiters = (g.__feedbackLimiters ??= {
+  perClient: createRateLimiter({ windowMs: 60_000, max: 3 }),
+  global: createRateLimiter({ windowMs: 3_600_000, max: 20 }),
+});
+
 /**
- * 画面の「フィードバック」から呼ばれる。
- * GitHub への連携（repository_dispatch → WF1-2）は、サーバーの環境変数が設定されているときだけ行う。
- *   FEEDBACK_GITHUB_TOKEN : repository_dispatch を送れるトークン（Secrets/アプリ設定で管理。コードに書かない）
- *   FEEDBACK_GITHUB_REPO  : 例 owner/repo
+ * 画面の「フィードバック」から呼ばれる（REQ-004）。
+ * 送信先の設定があれば、Azure Functions（azure/alert-relay の feedbackRelay）に送り、GitHub の issue になる（WF1-2）。
+ *   FEEDBACK_RELAY_URL : 送信先の URL（App Service のアプリ設定で管理）
+ *   FEEDBACK_RELAY_KEY : 送信先の関数キー（App Service のアプリ設定で管理。コードに書かない）
+ * 設定がなければ、サーバーのログに記録するだけ。
  */
 export async function POST(request: Request) {
   let body: { message?: unknown; page?: unknown };
@@ -23,27 +35,35 @@ export async function POST(request: Request) {
   }
   const page = typeof body.page === "string" ? body.page.slice(0, 200) : "";
 
-  const token = process.env.FEEDBACK_GITHUB_TOKEN;
-  const repo = process.env.FEEDBACK_GITHUB_REPO;
-  if (!token || !repo) {
-    console.info("[feedback] GitHub連携が未設定のため、ログ出力のみ行いました", { page, length: message.length });
+  // 接続元ごとの回数 → 全体の回数の順に確認する
+  if (!limiters.perClient.tryConsume(clientKey(request.headers)) || !limiters.global.tryConsume("all")) {
+    return Response.json(
+      { error: "送信が多すぎます。しばらくしてからもう一度お試しください" },
+      { status: 429, headers: { "Retry-After": "60" } },
+    );
+  }
+
+  const url = process.env.FEEDBACK_RELAY_URL;
+  const key = process.env.FEEDBACK_RELAY_KEY;
+  if (!url || !key) {
+    console.info("[feedback] 送信先が未設定のため、ログ出力のみ行いました", { page, length: message.length });
     return Response.json({ status: "accepted", forwarded: false }, { status: 202 });
   }
 
-  const res = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
-    method: "POST",
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    body: JSON.stringify({
-      event_type: "user-feedback",
-      client_payload: { message, page, submittedAt: new Date().toISOString() },
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-functions-key": key },
+      body: JSON.stringify({ message, page, submittedAt: new Date().toISOString() }),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (err) {
+    console.error("[feedback] 送信先に接続できませんでした", err instanceof Error ? err.name : String(err));
+    return Response.json({ error: "送信に失敗しました。時間をおいて再度お試しください" }, { status: 502 });
+  }
   if (!res.ok) {
-    console.error("[feedback] GitHubへの送信に失敗しました", res.status);
+    console.error("[feedback] 送信に失敗しました", res.status);
     return Response.json({ error: "送信に失敗しました。時間をおいて再度お試しください" }, { status: 502 });
   }
   return Response.json({ status: "accepted", forwarded: true }, { status: 202 });
