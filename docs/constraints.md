@@ -20,7 +20,10 @@
 | デプロイ | main へのマージで GitHub Actions（`deploy.yml`）が lint・テスト・ビルドを行い、合格したら App Service へデプロイする。Azure への認証は OIDC（キーを使わない） |
 | 監視 | Application Insights（Log Analytics ワークスペースベース）。サーバー側の要求・失敗した要求・例外を記録する。接続文字列は App Service のアプリ設定 `APPLICATIONINSIGHTS_CONNECTION_STRING` だけに置く（未設定なら送信しない） |
 | 死活監視 | `GET /api/health` が `{"status":"ok"}`（HTTP 200）を返す。App Service のヘルスチェックが使う |
-| アラート | 失敗した要求（HTTP 5xx）が5分間に1件以上で、管理者に通知する |
+| アラート | 失敗した要求（HTTP 5xx）が5分間に1件以上で、管理者にメールで通知し、GitHub に「起票承認待ち」（`alert:pending`）の issue を作る（WF1-1） |
+| アラートの中継 | Azure Functions（`azure/alert-relay`）が共通アラートスキーマを受け取り、GitHub の `repository_dispatch`（`azure-alert`）を送る。GitHub への認証は専用 GitHub App（秘密鍵は Key Vault、トークンは対象リポジトリだけ・contents: write だけ・1時間で失効）。送る内容はアラートルール名・発生時刻・重大度・対象リソース名だけ |
+| ログの取得 | 起票の承認（`alert:approved`）後、GitHub Actions が OIDC で Log Analytics ワークスペースを読み取る（Log Analytics Reader のみ）。クライアント IP など個人を特定できる情報は取得しない |
+| OIDC の設定 | Entra ID のフェデレーション資格情報のサブジェクトは、GitHub が発行する ID 付きの形式（`repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/main`）で登録する。`repo:<owner>/<repo>:...` の形式では一致せずログインに失敗する |
 | 費用 | リソースグループに月額の予算アラートを設定する |
 
 ## 非機能

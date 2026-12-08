@@ -1,0 +1,14 @@
+{
+  "name": "alert-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Azure Monitor のアラートを GitHub の repository_dispatch（azure-alert）に中継する Azure Functions",
+  "type": "module",
+  "main": "src/functions/*.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.7.0"
+  }
+}

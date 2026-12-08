@@ -36,7 +36,10 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 
 入口はすべて issue に集約する。
 
-- **WF1-1**：Azureアラート → 管理者が起票を承認 → アラート情報を整理して issue 化（予定）
+- **WF1-1**：Azureアラート → 管理者が起票を承認 → アラート情報を整理して issue 化
+  - **WF1-1a**：アラート（HTTP 5xx）→ Azure Functions（`azure/alert-relay`）→ `repository_dispatch`（`azure-alert`）→ `alert:pending` の issue を作成（同じアラートの未クローズ issue があればコメントで追記）
+  - **【承認】** 管理者が `alert:approved` ラベルを付与（起票の承認）
+  - **WF1-1b**：Application Insights から失敗した要求・例外を取得 → AI が issue を「発生状況・影響・再現の手がかり・関係しそうな要件」に整理 → `ai:analyze` を付けて WF2 へ
 - **WF1-2**：アプリのフィードバック → 解析して issue 化（予定）
 - メンバーが issue を直接作成
 
@@ -50,6 +53,8 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 
 | WF | 起動タイミング | AIの権限 |
 |---|---|---|
+| WF1-1a | Azure のアラート（`repository_dispatch`） | AI は使わない |
+| WF1-1b | 人が `alert:approved` を付与 | 読み取りのみ（Azure のデータはワークフローが取得して渡す） |
 | WF2 | メンバーが issue を作成／`ai:analyze` ラベル | 読み取りのみ |
 | WF3 | 人が `claude` ラベルを付与 | `claude/issue-N` ブランチへのコミット・push |
 | WF4 | PR 作成・更新 | 読み取りのみ |
@@ -79,12 +84,15 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 | Variable | `CLAUDE_MODEL` | 任意。既定は `claude-sonnet-5-5` |
 | Variable | `AZURE_CLIENT_ID` / `AZURE_TENANT_ID` / `AZURE_SUBSCRIPTION_ID` | デプロイ用 Entra ID アプリ（OIDC）。権限はデプロイ先 Web App の Website Contributor のみ |
 | Variable | `AZURE_WEBAPP_NAME` / `AZURE_RESOURCE_GROUP` | デプロイ先の Web App 名とリソースグループ名 |
+| Variable | `AZURE_ALERT_READER_CLIENT_ID` | WF1-1b のログ取得用 Entra ID アプリ（OIDC）。権限は Log Analytics ワークスペースの Log Analytics Reader のみ |
+| Variable | `AZURE_LOG_WORKSPACE_ID` | Log Analytics ワークスペース ID（Application Insights の保存先） |
 
 設定が足りないあいだは、AI ワークフローは警告を出してスキップする（失敗にはしない）。
 
 | ラベル | 意味 |
 |---|---|
 | `alert:pending` | Azure アラートから起票、管理者の起票承認待ち（WF2 は動かない） |
+| `alert:approved` | 起票の承認 → WF1-1b（アラート情報の整理）→ WF2 |
 | `ai:analyze` | 付けると WF2 が解析（外部の人の issue や再解析用） |
 | `ai:plan-ready` | 実装計画ができた（承認待ち） |
 | `ai:needs-spec` | 要件の確認待ち（要件にない・未決事項に関わる issue。要件を確定してから `ai:analyze` で再解析） |
