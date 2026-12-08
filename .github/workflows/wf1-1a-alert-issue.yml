@@ -64,7 +64,8 @@ jobs:
             exit 1
           fi
           # 表やメンションを崩さないよう | と @ も落とす
-          desc=$(printf '%s' "$DESCRIPTION" | tr -d '\r\n`<>|@' | cut -c1-200)
+          # 文字数で切る（cut -c はバイト単位で日本語を途中で切るため jq を使う）
+          desc=$(jq -rn --arg s "$DESCRIPTION" '$s | gsub("[\r\n`<>|@]"; "") | .[0:100]')
           sev=$(printf '%s' "$SEVERITY" | tr -cd 'A-Za-z0-9' | cut -c1-10)
           target=$(printf '%s' "$TARGET" | tr -cd 'A-Za-z0-9._-' | cut -c1-80)
           ttype=$(printf '%s' "$TARGET_TYPE" | tr -cd 'A-Za-z0-9./-' | cut -c1-80)

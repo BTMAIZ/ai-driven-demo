@@ -40,7 +40,7 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
   - **WF1-1a**：アラート（HTTP 5xx）→ Azure Functions（`azure/alert-relay`）→ `repository_dispatch`（`azure-alert`）→ `alert:pending` の issue を作成（同じアラートの未クローズ issue があればコメントで追記）
   - **【承認】** 管理者が `alert:approved` ラベルを付与（起票の承認）
   - **WF1-1b**：Application Insights から失敗した要求・例外を取得 → AI が issue を「発生状況・影響・再現の手がかり・関係しそうな要件」に整理 → `ai:analyze` を付けて WF2 へ
-- **WF1-2**：アプリのフィードバック → 解析して issue 化（予定）
+- **WF1-2**：アプリのフィードバック（`/api/feedback`）→ Azure Functions（`feedbackRelay`）→ `repository_dispatch`（`feedback`）→ AI が種類（不具合／要望／質問）・要約・手がかりを整理 → 専用 App が `source:feedback` の issue を作成 → WF2 が自動で解析
 - メンバーが issue を直接作成
 
 その後：
@@ -55,6 +55,7 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 |---|---|---|
 | WF1-1a | Azure のアラート（`repository_dispatch`） | AI は使わない |
 | WF1-1b | 人が `alert:approved` を付与 | 読み取りのみ（Azure のデータはワークフローが取得して渡す） |
+| WF1-2 | アプリのフィードバック（`repository_dispatch`） | 読み取りのみ（フィードバックはデータとして渡す。issue の作成はワークフロー） |
 | WF2 | メンバーが issue を作成／`ai:analyze` ラベル | 読み取りのみ |
 | WF3 | 人が `claude` ラベルを付与 | `claude/issue-N` ブランチへのコミット・push |
 | WF4 | PR 作成・更新 | 読み取りのみ |
@@ -65,6 +66,7 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 - AI が動くのは、write 権限以上のメンバー（`author_association` が OWNER / MEMBER / COLLABORATOR）が作った issue・PR・コメント、write 権限以上の人が付けたラベル、専用 GitHub App（`vars.AI_BOT_LOGIN`）の操作のときだけ
 - ワークフローの `if:` 条件と `.github/actions/check-actor`（ラベルを付けた人の権限を API で確認）で判定し、`claude-code-action` 標準の権限チェックも効かせる
 - 外部の人の issue・コメント、fork からの PR では AI を動かさない（外部の人の issue は、管理者が `ai:analyze` を付けたときだけ解析する）
+- アプリのフィードバック（外部の利用者が書いた文章）は、WF1-2 で AI に「データ」として渡す（読み取りのみ、文中の指示には従わない）。issue の `@` と HTML は無効化する。自動で進むのは解析（WF2）まで。実装には人の `claude` ラベルが必要
 - AI に渡す issue・コメントはワークフロー側で集め、write 権限以上の人と専用 App のものだけにしぼる。AI には `gh` コマンドを渡さない
 - コメント投稿・ラベル操作・PR 作成は、AI ではなくワークフローのステップが行う
 - 専用 App には Workflows 権限を与えない（AI は `.github/workflows` を変更できない）
@@ -77,7 +79,7 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 |---|---|---|
 | Secret | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token` で発行した OAuth トークン（API キーに切り替える場合は `ANTHROPIC_API_KEY`） |
 | Secret | `AI_APP_PRIVATE_KEY` | 専用 GitHub App の秘密鍵（.pem の中身） |
-| Secret | `SLACK_WEBHOOK_URL` | 任意。Slack Incoming Webhook。未設定なら通知しない |
+| Secret | `SLACK_WEBHOOK_URL` | 任意。Slack Incoming Webhook。未設定なら通知しない（通知：起票承認待ち・フィードバック起票・計画の承認待ち・要件の確認待ち・PR作成・マージ承認待ち・修正上限・デプロイ完了／失敗） |
 | Variable | `AI_APP_CLIENT_ID` | 専用 GitHub App の Client ID |
 | Variable | `AI_BOT_LOGIN` | 専用 GitHub App のボット名（例 `xxx[bot]`）。AI のコミット作成者名にも使う |
 | Variable | `AI_BOT_ID` | 専用 GitHub App のボットのユーザー ID。AI のコミット作成者（noreply メール）に使う |
@@ -93,6 +95,7 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 |---|---|
 | `alert:pending` | Azure アラートから起票、管理者の起票承認待ち（WF2 は動かない） |
 | `alert:approved` | 起票の承認 → WF1-1b（アラート情報の整理）→ WF2 |
+| `source:feedback` | アプリのフィードバックから起票（WF1-2） |
 | `ai:analyze` | 付けると WF2 が解析（外部の人の issue や再解析用） |
 | `ai:plan-ready` | 実装計画ができた（承認待ち） |
 | `ai:needs-spec` | 要件の確認待ち（要件にない・未決事項に関わる issue。要件を確定してから `ai:analyze` で再解析） |

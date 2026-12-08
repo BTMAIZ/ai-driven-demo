@@ -22,6 +22,8 @@
 | 死活監視 | `GET /api/health` が `{"status":"ok"}`（HTTP 200）を返す。App Service のヘルスチェックが使う |
 | アラート | 失敗した要求（HTTP 5xx）が5分間に1件以上で、管理者にメールで通知し、GitHub に「起票承認待ち」（`alert:pending`）の issue を作る（WF1-1） |
 | アラートの中継 | Azure Functions（`azure/alert-relay`）が共通アラートスキーマを受け取り、GitHub の `repository_dispatch`（`azure-alert`）を送る。GitHub への認証は専用 GitHub App（秘密鍵は Key Vault、トークンは対象リポジトリだけ・contents: write だけ・1時間で失効）。送る内容はアラートルール名・発生時刻・重大度・対象リソース名だけ |
+| フィードバックの中継 | アプリ（`/api/feedback`）は、Azure Functions（`azure/alert-relay` の `feedbackRelay`）に関数キーを付けて送る。アプリは GitHub のトークンを持たない。関数キーと URL は App Service のアプリ設定 `FEEDBACK_RELAY_KEY`・`FEEDBACK_RELAY_URL` だけに置く。Functions が `repository_dispatch`（`feedback`）を送り、WF1-2 が issue にする |
+| 通知 | GitHub Actions から Slack の Incoming Webhook（Secret `SLACK_WEBHOOK_URL`）に通知する。未設定なら通知しない |
 | ログの取得 | 起票の承認（`alert:approved`）後、GitHub Actions が OIDC で Log Analytics ワークスペースを読み取る（Log Analytics Reader のみ）。クライアント IP など個人を特定できる情報は取得しない |
 | OIDC の設定 | Entra ID のフェデレーション資格情報のサブジェクトは、GitHub が発行する ID 付きの形式（`repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/main`）で登録する。`repo:<owner>/<repo>:...` の形式では一致せずログインに失敗する |
 | 費用 | リソースグループに月額の予算アラートを設定する |

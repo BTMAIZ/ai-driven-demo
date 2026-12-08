@@ -17,7 +17,7 @@ export function recordRequestError(
   const error = err instanceof Error ? err : new Error(String(err));
   const span = trace.getActiveSpan();
   if (span) {
-    span.recordException(error);
+    // リクエストのスパンには Next.js が例外を記録済み。重複して記録しないよう、状態だけ設定する
     span.setStatus({ code: SpanStatusCode.ERROR, message: error.message });
     return;
   }

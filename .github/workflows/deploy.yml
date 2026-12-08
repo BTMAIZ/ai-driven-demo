@@ -106,3 +106,23 @@ jobs:
           done
           echo "::error::起動を確認できませんでした（$url）"
           exit 1
+
+      # 通知部品（.github/actions/notify）を使うため、その部分だけ取得する
+      - uses: actions/checkout@v7
+        if: always() && steps.config.outputs.configured == 'true'
+        with:
+          sparse-checkout: .github/actions
+
+      - name: 通知（デプロイ完了）
+        if: success() && steps.config.outputs.configured == 'true'
+        uses: ./.github/actions/notify
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          text: "🚀 *デプロイが完了しました* <https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net|アプリを開く>（<${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|変更内容>）"
+
+      - name: 通知（デプロイ失敗）
+        if: failure() && steps.config.outputs.configured == 'true'
+        uses: ./.github/actions/notify
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          text: "⚠️ *デプロイに失敗しました* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|実行ログを開く>"
