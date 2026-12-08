@@ -5,6 +5,25 @@
 社内の共用備品を予約する Web アプリです。
 issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作成 → レビュー・修正」を進め、人は要所で承認する開発フローで運用しています。
 
+## 要件定義（必ず守る）
+
+このアプリの仕様は `docs/` にある。**コードより要件が正**。
+
+| ファイル | 内容 |
+|---|---|
+| `docs/requirements/REQ-xxx_機能名.md` | 要件（1ファイル＝1機能）。最重要は「受け入れ条件（AC）」 |
+| `docs/glossary.md` | 用語集。英語名の列がコードの型名・変数名 |
+| `docs/business-rules.md` | 業務ルール（BR-xxx） |
+| `docs/constraints.md` | 技術・非機能・規約 |
+| `docs/open-issues.md` | 未決事項（Q-xxx） |
+
+- 要件は `docs/requirements` を参照する。用語・命名は `docs/glossary.md` に揃える
+- **書かれていないことは推測で作らない。** 要件にない変更が必要なら、実装せず要件の追加・変更を提案する
+- **`docs/open-issues.md` の未決事項に関わる部分は実装しない**
+- 要件書の「対象外（やらないこと）」は作り込まない
+- テスト名に要件IDと受け入れ条件IDを入れる（例：`REQ-002 AC-5: 終了日が開始日より前ならエラー`）
+- 実装やレビューの根拠は、要件ID・業務ルールID・受け入れ条件ID（例：`REQ-002 AC-7`、`BR-002`）で示す
+
 ## 技術
 
 - TypeScript / Next.js（App Router, `src/`, Tailwind CSS）
@@ -22,7 +41,7 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 
 その後：
 
-- **WF2**：issue 解析 → 原因調査 → 実装計画（issue にコメント）
+- **WF2**：issue 解析 → 要件との照合 → 原因調査 → 実装計画（issue にコメント）。要件で判断できないときは計画を作らず `ai:needs-spec`
 - **【承認】** 管理者が実装計画を確認し `claude` ラベルを付与
 - **WF3**：実装して PR 作成
 - **WF4**：PR レビュー ⇄ **WF5**：PR 修正（最大3回）
@@ -65,6 +84,7 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 | `alert:pending` | Azure アラートから起票、管理者の起票承認待ち（WF2 は動かない） |
 | `ai:analyze` | 付けると WF2 が解析（外部の人の issue や再解析用） |
 | `ai:plan-ready` | 実装計画ができた（承認待ち） |
+| `ai:needs-spec` | 要件の確認待ち（要件にない・未決事項に関わる issue。要件を確定してから `ai:analyze` で再解析） |
 | `claude` | 実装計画の承認 → WF3 |
 | `ai:needs-fix` | AI レビューで要修正 → WF5 |
 | `ai:review-ok` | AI レビュー OK（マージ承認待ち） |
