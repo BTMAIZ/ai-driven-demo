@@ -6,6 +6,7 @@
 #   scripts/azure-teardown.sh start    stop したものを元に戻す
 #   scripts/azure-teardown.sh delete   すべて削除する（リソースグループ・Key Vault の完全削除・Entra ID アプリ・予算）
 #        --yes を付けると確認を省く
+#        SUBSCRIPTION_BUDGET=<名前> を付けると、サブスクリプション全体の予算も消す（手作業で作った環境向け）
 #
 # 注意：stop しても App Service プラン（B1）の料金は続く。料金を止めるには delete する
 set -euo pipefail
@@ -48,10 +49,12 @@ case "$MODE" in
     step "1/5 予算"
     az consumption budget delete --budget-name "budget-$BASE_NAME" --resource-group "$RG" -o none 2>/dev/null \
       && info "削除しました（リソースグループの予算）" || info "リソースグループの予算はありません"
-    # 以前の手作業の構築では、サブスクリプション全体の予算として作っていた
-    if az consumption budget show --budget-name "budget-$BASE_NAME" -o none 2>/dev/null; then
-      az consumption budget delete --budget-name "budget-$BASE_NAME" -o none
-      info "削除しました（サブスクリプションの予算）"
+    # 手作業で作った環境では、サブスクリプション全体の予算にしていることがある。
+    # 同じ名前の別の予算を消さないよう、SUBSCRIPTION_BUDGET に名前を指定したときだけ消す
+    if [ -n "${SUBSCRIPTION_BUDGET:-}" ]; then
+      az consumption budget delete --budget-name "$SUBSCRIPTION_BUDGET" -o none 2>/dev/null \
+        && info "削除しました（サブスクリプションの予算：$SUBSCRIPTION_BUDGET）" \
+        || info "サブスクリプションの予算 $SUBSCRIPTION_BUDGET はありません"
     fi
 
     step "2/5 Log Analytics（論理削除にせず、すぐ削除する）"
