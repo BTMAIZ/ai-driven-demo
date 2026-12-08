@@ -64,3 +64,7 @@ http://localhost:3000 を開きます。
 ```bash
 npm test
 ```
+
+## 環境の構築と撤去
+
+Azure と GitHub の環境の作り方・止め方・削除のしかたは [infra/README.md](infra/README.md) を参照してください。
