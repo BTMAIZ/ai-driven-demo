@@ -1,0 +1,108 @@
+# デプロイ：main への push（PR のマージ）で、lint・テスト・ビルドに合格したら Azure App Service へデプロイする
+#
+# 認証は OIDC（Entra ID アプリのフェデレーション資格情報）。キーやパスワードは使わない。
+#   - フェデレーション資格情報のサブジェクトは main ブランチに限定（repo:<owner>/<repo>:ref:refs/heads/main）
+#   - Entra ID アプリに付けた権限は、この Web App の「Website Contributor」だけ
+#   - ID は GitHub の Variables：AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID / AZURE_WEBAPP_NAME
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # App Service のランタイム（NODE|24-lts）に合わせる
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+      - name: デプロイ用パッケージを作る（standalone 出力）
+        run: |
+          cp -r .next/static .next/standalone/.next/
+          if [ -d public ]; then cp -r public .next/standalone/; fi
+          rm -f .next/standalone/.env .next/standalone/.env.*
+          (cd .next/standalone && zip -qr "$RUNNER_TEMP/app.zip" .)
+          ls -lh "$RUNNER_TEMP/app.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: ${{ runner.temp }}/app.zip
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+    steps:
+      - name: 設定の確認
+        id: config
+        env:
+          CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+        run: |
+          if [ -z "$CLIENT_ID" ] || [ -z "$WEBAPP_NAME" ]; then
+            echo "::warning::Azure の設定（Variables）がないため、デプロイをスキップします"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v8
+        if: steps.config.outputs.configured == 'true'
+        with:
+          name: app
+
+      - uses: azure/login@v3
+        if: steps.config.outputs.configured == 'true'
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: azure/webapps-deploy@v3
+        if: steps.config.outputs.configured == 'true'
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: app.zip
+
+      - name: 起動の確認（/api/health）
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          url="https://$WEBAPP_NAME.azurewebsites.net/api/health"
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 10 "$url"; then
+              echo
+              echo "起動を確認しました"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::起動を確認できませんでした（$url）"
+          exit 1
