@@ -37,9 +37,12 @@ export function createRateLimiter(rule: RateLimitRule): RateLimiter {
   };
 }
 
-/** リクエストの接続元（App Service では X-Forwarded-For の先頭。ポート番号は除く） */
+/**
+ * リクエストの接続元。X-Forwarded-For の末尾（App Service のフロントエンドが追記した値）を使う。
+ * 先頭は利用者が自由に書けるため使わない。ポート番号は除く。
+ */
 export function clientKey(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const forwarded = headers.get("x-forwarded-for")?.split(",").pop()?.trim() ?? "";
   if (!forwarded) return "unknown";
   // IPv4 の「a.b.c.d:port」だけポートを外す（IPv6 はそのまま）
   const m = forwarded.match(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/);

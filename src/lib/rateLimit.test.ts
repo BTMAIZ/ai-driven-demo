@@ -35,8 +35,9 @@ describe("送信回数の制限（REQ-004）", () => {
     expect(limiter.tryConsume("all", t0 + 20 * 60_000)).toBe(false);
   });
 
-  it("接続元は X-Forwarded-For の先頭（ポート番号を除く）", () => {
-    expect(clientKey(new Headers({ "x-forwarded-for": "203.0.113.1:52311, 10.0.0.1" }))).toBe("203.0.113.1");
+  it("REQ-004 AC-7: 接続元は X-Forwarded-For の末尾（利用者が先頭に書いた値では判定しない。ポート番号は除く）", () => {
+    expect(clientKey(new Headers({ "x-forwarded-for": "198.51.100.7, 203.0.113.1:52311" }))).toBe("203.0.113.1");
+    expect(clientKey(new Headers({ "x-forwarded-for": "203.0.113.1:52311" }))).toBe("203.0.113.1");
     expect(clientKey(new Headers({ "x-forwarded-for": "2001:db8::1" }))).toBe("2001:db8::1");
     expect(clientKey(new Headers())).toBe("unknown");
   });
