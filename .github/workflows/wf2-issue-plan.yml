@@ -93,17 +93,30 @@ jobs:
             - CLAUDE.md の方針に従ってください。
             - `.github/` と `.git/` 配下は開発フローの設定と管理情報のため調査対象外です。読まないでください。
 
+            要件との照合（必ず行う）
+            - まず `docs/` を読んでください：`docs/requirements/`（要件と受け入れ条件）、`docs/business-rules.md`、`docs/glossary.md`、`docs/constraints.md`、`docs/open-issues.md`。
+            - issue の内容が、どの要件（REQ-xxx）・業務ルール（BR-xxx）・受け入れ条件（AC-n）に関係するかを特定してください。
+            - 不具合なら、どの受け入れ条件・業務ルールを満たしていないかを示してください。
+            - 次のどれかに当てはまる場合は、実装計画を作らず spec_status を "needs_spec" にしてください。
+              - 求められている動作が要件・業務ルール・受け入れ条件に書かれていない（推測しないと決められない）
+              - 要件書の「対象外（やらないこと）」に当たる
+              - `docs/open-issues.md` の未決事項（Q-xxx）に関わる
+            - 要件で判断できるなら spec_status は "ok"。
+
             出力は日本語で、次の項目を埋めてください。
             - summary: 1〜2文の要約
-            - plan_markdown: Markdown。見出しは「概要」「原因（推定）」「影響範囲」「実装計画（変更するファイルと内容）」「テスト方針」「リスク・確認事項」
-            - needs_more_info: 情報不足で計画が立てられない場合は true（その場合 plan_markdown に何が足りないかを書く）
+            - spec_status: "ok"（要件で判断できる）／"needs_spec"（要件の確認が必要）
+            - plan_markdown: Markdown。
+              - spec_status が "ok" のとき：見出しは「概要」「関係する要件」「原因（推定）」「影響範囲」「実装計画（変更するファイルと内容）」「テスト方針」「リスク・確認事項」。「関係する要件」には REQ／BR／AC の ID と内容を挙げる。「テスト方針」では、どの受け入れ条件をどのテストで確かめるかを `REQ-xxx AC-n` の形で書く。
+              - spec_status が "needs_spec" のとき：見出しは「概要」「要件の確認が必要な点」「関係する要件・未決事項」「確認先と、決めてほしいこと」。実装計画は書かない。
+            - needs_more_info: issue の情報が不足して判断できない場合は true（その場合 plan_markdown に何が足りないかを書く）
           claude_args: |
             --model ${{ vars.CLAUDE_MODEL || 'claude-sonnet-5-5' }}
             --max-turns 30
             --permission-mode default
             --allowedTools "Read,Glob,Grep"
             --disallowedTools "Edit,Write,NotebookEdit,Bash,WebFetch,WebSearch,Read(./.github/**),Read(./.git/**),Edit(./.github/**),Write(./.github/**)"
-            --json-schema '{"type":"object","properties":{"summary":{"type":"string"},"plan_markdown":{"type":"string"},"needs_more_info":{"type":"boolean"}},"required":["summary","plan_markdown","needs_more_info"]}'
+            --json-schema '{"type":"object","properties":{"summary":{"type":"string"},"spec_status":{"type":"string","enum":["ok","needs_spec"]},"plan_markdown":{"type":"string"},"needs_more_info":{"type":"boolean"}},"required":["summary","spec_status","plan_markdown","needs_more_info"]}'
 
       - name: 実装計画をissueにコメント
         id: post
@@ -112,28 +125,57 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           OUTPUT: ${{ steps.claude.outputs.structured_output }}
         run: |
+          NEEDS_INFO="$(echo "$OUTPUT" | jq -r '.needs_more_info')"
+          SPEC_STATUS="$(echo "$OUTPUT" | jq -r '.spec_status')"
+          if [ "$NEEDS_INFO" = "true" ]; then
+            RESULT=needs-info
+          elif [ "$SPEC_STATUS" = "needs_spec" ]; then
+            RESULT=needs-spec
+          else
+            RESULT=plan-ready
+          fi
           {
             echo "<!-- ai-plan -->"
-            echo "## 🤖 AIによる解析と実装計画"
+            if [ "$RESULT" = "needs-spec" ]; then
+              echo "## 🤖 要件の確認が必要です"
+            else
+              echo "## 🤖 AIによる解析と実装計画"
+            fi
             echo
             echo "$OUTPUT" | jq -r '.plan_markdown'
             echo
             echo "---"
-            if [ "$(echo "$OUTPUT" | jq -r '.needs_more_info')" = "true" ]; then
-              echo "**情報が不足しています。** 追記したうえで、管理者が \`ai:analyze\` ラベルを付け直すと再解析します。"
-            else
-              echo "**管理者の方へ：** この計画で進めてよければ \`claude\` ラベルを付けてください。AIが実装してPRを作成します。"
-            fi
+            case "$RESULT" in
+              needs-info)
+                echo "**情報が不足しています。** 追記したうえで、管理者が \`ai:analyze\` ラベルを付け直すと再解析します。" ;;
+              needs-spec)
+                echo "**要件の確認が必要なため、実装計画は作っていません。** \`docs/\` の要件を追加・確定したうえで、管理者が \`ai:analyze\` ラベルを付け直すと再解析します。" ;;
+              *)
+                echo "**管理者の方へ：** この計画で進めてよければ \`claude\` ラベルを付けてください。AIが実装してPRを作成します。" ;;
+            esac
           } > "$RUNNER_TEMP/plan.md"
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/plan.md"
           gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label ai:analyze > /dev/null 2>&1 || true
-          if [ "$(echo "$OUTPUT" | jq -r '.needs_more_info')" != "true" ]; then
-            gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label ai:plan-ready
-          fi
+          case "$RESULT" in
+            plan-ready)
+              gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label ai:needs-spec > /dev/null 2>&1 || true
+              gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label ai:plan-ready ;;
+            needs-spec)
+              gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label ai:plan-ready > /dev/null 2>&1 || true
+              gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label ai:needs-spec ;;
+          esac
+          echo "result=$RESULT" >> "$GITHUB_OUTPUT"
           echo "summary=$(echo "$OUTPUT" | jq -r '.summary' | tr '\n' ' ' | cut -c1-200)" >> "$GITHUB_OUTPUT"
 
+      - name: 通知（要件の確認待ち）
+        if: steps.post.outcome == 'success' && steps.post.outputs.result == 'needs-spec'
+        uses: ./.github/actions/notify
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          text: "❓ *要件の確認が必要です* issue #${{ github.event.issue.number }}\n${{ steps.post.outputs.summary }}\n<${{ github.event.issue.html_url }}|issueを開く>"
+
       - name: 通知（実装計画の承認待ち）
-        if: steps.post.outcome == 'success'
+        if: steps.post.outcome == 'success' && steps.post.outputs.result == 'plan-ready'
         uses: ./.github/actions/notify
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}

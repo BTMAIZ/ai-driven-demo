@@ -11,6 +11,7 @@ label() {
 label "alert:pending"  "D93F0B" "【承認待ち】Azureアラートから自動起票。管理者が確認して起票を承認する"
 label "ai:analyze"     "C5DEF5" "付けるとAIがissueを解析して実装計画をコメントする（WF2）"
 label "ai:plan-ready"  "FBCA04" "【承認待ち】AIの実装計画ができた。OKなら claude ラベルを付ける"
+label "ai:needs-spec" "D4C5F9" "要件の確認待ち。docs/ の要件を追加・確定してから ai:analyze を付け直す"
 label "claude"         "D97757" "【承認】実装計画を承認。AIが実装してPRを作る（WF3）"
 label "ai:needs-fix"   "E99695" "AIレビューで修正が必要。AIが自動で修正する（WF5）"
 label "ai:review-ok"   "0E8A16" "【承認待ち】AIレビューOK。管理者が確認してマージする"
