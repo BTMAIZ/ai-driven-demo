@@ -148,7 +148,10 @@ jobs:
             else
               # 各行を引用にする（Markdown の見出しやリンクとして解釈されにくくする）
               neutralize < .ai-context/feedback.txt | sed 's/^/> /'
+              # 本文は末尾に改行がないため、行を閉じる
+              echo
             fi
+            # 空行を入れて、引用と表を分ける（続けると表が引用の中に入ってしまう）
             echo
             echo "| 項目 | 内容 |"
             echo "|---|---|"
