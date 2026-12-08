@@ -11,7 +11,17 @@
 | API | Next.js の Route Handler（`src/app/api/**/route.ts`） |
 | データ保存 | サーバーのメモリ上（再起動で消える）。データベースは使わない |
 | テスト | vitest（`src/**/*.test.ts`） |
-| 実行環境 | Node.js LTS。Azure App Service に配置する予定 |
+| 実行環境 | Azure App Service（Linux、Node.js 24 LTS）。Next.js の standalone 出力（`server.js`）で起動する |
+
+## デプロイ・監視
+
+| 項目 | 内容 |
+|---|---|
+| デプロイ | main へのマージで GitHub Actions（`deploy.yml`）が lint・テスト・ビルドを行い、合格したら App Service へデプロイする。Azure への認証は OIDC（キーを使わない） |
+| 監視 | Application Insights（Log Analytics ワークスペースベース）。サーバー側の要求・失敗した要求・例外を記録する。接続文字列は App Service のアプリ設定 `APPLICATIONINSIGHTS_CONNECTION_STRING` だけに置く（未設定なら送信しない） |
+| 死活監視 | `GET /api/health` が `{"status":"ok"}`（HTTP 200）を返す。App Service のヘルスチェックが使う |
+| アラート | 失敗した要求（HTTP 5xx）が5分間に1件以上で、管理者に通知する |
+| 費用 | リソースグループに月額の予算アラートを設定する |
 
 ## 非機能
 

@@ -28,7 +28,8 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 
 - TypeScript / Next.js（App Router, `src/`, Tailwind CSS）
 - テスト：vitest（`src/**/*.test.ts`）
-- デプロイ・監視：Azure App Service ＋ Application Insights（予定）
+- デプロイ・監視：Azure App Service ＋ Application Insights（`docs/constraints.md` の「デプロイ・監視」）。main へのマージで自動デプロイ（`deploy.yml`）
+- Application Insights の組み込みは `src/instrumentation.ts`（接続文字列は環境変数のみ。コードに書かない）
 - データ：現在はインメモリ保存（サーバー再起動で消える）
 
 ## 開発フロー（GitHub Actions）
@@ -45,7 +46,7 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 - **【承認】** 管理者が実装計画を確認し `claude` ラベルを付与
 - **WF3**：実装して PR 作成
 - **WF4**：PR レビュー ⇄ **WF5**：PR 修正（最大3回）
-- **【承認】** 管理者が PR を承認・マージ
+- **【承認】** 管理者が PR を承認・マージ → 自動デプロイ（`deploy.yml`）
 
 | WF | 起動タイミング | AIの権限 |
 |---|---|---|
@@ -76,6 +77,8 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 | Variable | `AI_BOT_LOGIN` | 専用 GitHub App のボット名（例 `xxx[bot]`）。AI のコミット作成者名にも使う |
 | Variable | `AI_BOT_ID` | 専用 GitHub App のボットのユーザー ID。AI のコミット作成者（noreply メール）に使う |
 | Variable | `CLAUDE_MODEL` | 任意。既定は `claude-sonnet-5-5` |
+| Variable | `AZURE_CLIENT_ID` / `AZURE_TENANT_ID` / `AZURE_SUBSCRIPTION_ID` | デプロイ用 Entra ID アプリ（OIDC）。権限はデプロイ先 Web App の Website Contributor のみ |
+| Variable | `AZURE_WEBAPP_NAME` / `AZURE_RESOURCE_GROUP` | デプロイ先の Web App 名とリソースグループ名 |
 
 設定が足りないあいだは、AI ワークフローは警告を出してスキップする（失敗にはしない）。
 
