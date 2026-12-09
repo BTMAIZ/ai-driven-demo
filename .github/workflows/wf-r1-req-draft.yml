@@ -104,6 +104,7 @@ jobs:
 
             読むもの
             - `docs/requirements/`（`REQ-000_テンプレート.md` と既存の要件）、`docs/glossary.md`、`docs/business-rules.md`、`docs/constraints.md`、`docs/open-issues.md`
+            - 製品の目的は `docs/product.md`、これまでに決めた理由は `docs/decisions/` にあります（判断に迷ったときの拠り所）
             - 今の動きを確かめるために `src/` を読んでもかまいません（変更はしません）
 
             やること
@@ -121,7 +122,8 @@ jobs:
             4. **決めきれない点は推測で埋めない**
                - `docs/open-issues.md` の表に、${{ steps.prep.outputs.next_q }} から順に Q-xxx を追加する（内容・関連要件・確認先・期限・状態「未決」。期限が分からなければ「要確認」）
                - 要件書の「未決事項」にも同じ ID で書く。未決事項に関わる動作は受け入れ条件にせず、「対象外」か未決事項として扱う
-            5. 新しい用語は `docs/glossary.md` に（英語名も）、複数の要件にまたがるルールは `docs/business-rules.md` に次の番号の BR-xxx として追加し、要件書から参照する。既存の業務ルール・要件と矛盾させない
+               - 本文で未決事項に関わる箇所には `［未決：Q-xxx］` の印を付ける
+            5. 用語は `docs/glossary.md` に合わせ、「使わない言い方」の列にある言葉は使わない。新しい用語は `docs/glossary.md` に（英語名も）、複数の要件にまたがるルールは `docs/business-rules.md` に次の番号の BR-xxx として追加し、要件書から参照する。既存の業務ルール・要件と矛盾させない
             6. 変更してよいのは `docs/` 配下の Markdown だけ。`src/`・`.github/`・その他のファイルは変更しない。git のコミットはしない（ワークフローが行う）
 
             出力（日本語）
