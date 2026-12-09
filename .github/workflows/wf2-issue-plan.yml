@@ -5,6 +5,7 @@
 #   - このリポジトリ専用 GitHub App が作ったissue（WF1-1 / WF1-2 から）
 #   - 上記以外のissueでも、write権限以上の人が `ai:analyze` ラベルを付けたとき
 #   外部の人が作ったissueでは、ラベルが付くまで動かない。
+#   `req:draft` を付けて作った issue は、要件化（WF-R1）が扱うため解析しない。
 #
 # AIの権限：読み取りのみ。コメントの投稿はAIではなく、このワークフローのステップが行う。
 name: "WF2: issue解析 → 実装計画"
@@ -26,6 +27,7 @@ jobs:
       github.event.issue.pull_request == null && (
         (github.event.action == 'opened'
           && !contains(github.event.issue.labels.*.name, 'alert:pending')
+          && !contains(github.event.issue.labels.*.name, 'req:draft')
           && (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
               || (vars.AI_BOT_LOGIN != '' && github.event.issue.user.login == vars.AI_BOT_LOGIN)))
         || (github.event.action == 'labeled' && github.event.label.name == 'ai:analyze')
@@ -149,7 +151,10 @@ jobs:
               needs-info)
                 echo "**情報が不足しています。** 追記したうえで、管理者が \`ai:analyze\` ラベルを付け直すと再解析します。" ;;
               needs-spec)
-                echo "**要件の確認が必要なため、実装計画は作っていません。** \`docs/\` の要件を追加・確定したうえで、管理者が \`ai:analyze\` ラベルを付け直すと再解析します。" ;;
+                echo "**要件の確認が必要なため、実装計画は作っていません。**"
+                echo
+                echo "- 要件にするなら、管理者が \`req:draft\` ラベルを付けてください。AI が要件案（\`docs/\` の変更）の PR を作り、マージで要件が確定すると実装の issue が作られます。"
+                echo "- 要件を直接追加・確定した場合は、管理者が \`ai:analyze\` ラベルを付け直すと再解析します。" ;;
               *)
                 echo "**管理者の方へ：** この計画で進めてよければ \`claude\` ラベルを付けてください。AIが実装してPRを作成します。" ;;
             esac
@@ -172,7 +177,7 @@ jobs:
         uses: ./.github/actions/notify
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          text: "❓ *要件の確認が必要です* issue #${{ github.event.issue.number }}\n${{ steps.post.outputs.summary }}\n<${{ github.event.issue.html_url }}|issueを開く>"
+          text: "❓ *要件の確認が必要です* issue #${{ github.event.issue.number }}\n${{ steps.post.outputs.summary }}\n<${{ github.event.issue.html_url }}|issueを開く>（要件にするなら `req:draft` を付与）"
 
       - name: 通知（実装計画の承認待ち）
         if: steps.post.outcome == 'success' && steps.post.outputs.result == 'plan-ready'
