@@ -1,0 +1,121 @@
+# WF-R3：要件の確定 → 実装の issue
+#
+# 起動条件：要件書（docs/requirements/REQ-xxx_*.md）を追加・変更した PR が main にマージされたとき（＝人が要件を確定した）
+#   - 要件ごとに「REQ-xxx を実装する」issue を作る。本文には、この PR で追加・変更された受け入れ条件（AC）を並べる
+#   - issue は専用 App が作るので、WF2（解析・実装計画）が自動で動く
+#   - 実装に進むかは、これまでどおり人が `claude` ラベルで決める（自動では実装しない）
+#
+# AI は使わない。
+name: "WF-R3: 要件の確定 → 実装issue"
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+concurrency:
+  group: wf-r3-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  create-issue:
+    if: >-
+      github.event.pull_request.merged == true
+      && !startsWith(github.event.pull_request.head.ref, 'maintenance/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+
+      - id: config
+        uses: ./.github/actions/check-config
+        with:
+          claude-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          app-client-id: ${{ vars.AI_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.AI_APP_PRIVATE_KEY }}
+
+      - id: app-token
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.AI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AI_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: 確定した要件ごとに、実装の issue を作る
+        id: issues
+        if: steps.config.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          # メンションと HTML を無効にする（@ → ＠、< > → 全角）
+          neutralize() { sed -e 's/@/＠/g' -e 's/</＜/g' -e 's/>/＞/g'; }
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
+            --jq '.[] | select(.status != "removed")
+                  | select(.filename | test("^docs/requirements/REQ-[0-9]+_.+[.]md$"))
+                  | select(.filename | test("/REQ-000_") | not)
+                  | {filename, patch: (.patch // "")} | tojson' > "$RUNNER_TEMP/files.jsonl"
+          if [ ! -s "$RUNNER_TEMP/files.jsonl" ]; then
+            echo "要件書の追加・変更はありません"
+            exit 0
+          fi
+          created=""
+          while IFS= read -r line; do
+            file=$(echo "$line" | jq -r .filename)
+            req_id=$(basename "$file" | grep -o -E '^REQ-[0-9]+')
+            title=$(head -n 1 "$file" | sed -E 's/^#[[:space:]]*//' | neutralize)
+            # この PR で追加・変更された受け入れ条件の行（| AC-n | 前提 | 操作 | 期待結果 | 種別 |）
+            echo "$line" | jq -r .patch | grep -E '^\+\|[[:space:]]*AC-[0-9]+' | sed 's/^+//' > "$RUNNER_TEMP/ac.txt" || true
+            if [ ! -s "$RUNNER_TEMP/ac.txt" ]; then
+              echo "$req_id：受け入れ条件の追加・変更なし（issue は作らない）"
+              continue
+            fi
+            ac_list=$(awk -F'|' '{
+                for (i = 2; i <= 6; i++) gsub(/^[ \t]+|[ \t]+$/, "", $i)
+                printf "- **%s**（%s）　前提：%s／操作：%s／期待結果：%s\n", $2, $6, $3, $4, $5
+              }' "$RUNNER_TEMP/ac.txt" | neutralize)
+            ac_count=$(wc -l < "$RUNNER_TEMP/ac.txt" | tr -d ' ')
+            {
+              echo "<!-- req-implement: $req_id -->"
+              echo "<!-- req-pr: $PR_NUMBER -->"
+              echo "## 実装する要件"
+              echo
+              echo "- 要件：[$title](${{ github.server_url }}/$GITHUB_REPOSITORY/blob/$MERGE_SHA/$file)"
+              echo "- 要件の確定：#$PR_NUMBER（マージ済み）"
+              echo
+              echo "## 対象の受け入れ条件（$ac_count 件）"
+              echo
+              echo "$ac_list"
+              echo
+              echo "---"
+              echo "🤖 要件の確定（PR のマージ）から自動で起票しました。このあと AI が解析し、実装計画を作ります。実装に進むかは、管理者が計画を確認して \`claude\` ラベルで決めます。"
+            } > "$RUNNER_TEMP/issue.md"
+            url=$(gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title "$req_id を実装する：${title#*：}" \
+              --body-file "$RUNNER_TEMP/issue.md" --label "source:requirement")
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+              --body "🤖 要件が確定したので、実装の issue を作りました：$url（AI が解析して実装計画を作ります）"
+            created="$created $req_id（#${url##*/}）"
+            echo "- $req_id：$url" >> "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/files.jsonl"
+          created="${created# }"
+          echo "created=$created" >> "$GITHUB_OUTPUT"
+
+      - name: 通知（要件確定 → 実装の計画へ）
+        if: steps.issues.outputs.created != ''
+        uses: ./.github/actions/notify
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          text: "🧭 *要件が確定しました → 実装の計画へ* ${{ steps.issues.outputs.created }}\n<${{ github.event.pull_request.html_url }}|要件のPRを開く>（AIが実装計画を作ります。実装は `claude` ラベルで承認）"

@@ -61,8 +61,16 @@ jobs:
           permission-issues: write
           permission-pull-requests: write
 
-      - id: actor
+      # 要件ドキュメント（docs/）だけの PR は、要件 PR の修正（wf-r2-req-fix）が扱う
+      - id: scope
         if: steps.config.outputs.configured == 'true'
+        uses: ./.github/actions/pr-scope
+        with:
+          pr-number: ${{ env.PR_NUMBER }}
+          token: ${{ steps.app-token.outputs.token }}
+
+      - id: actor
+        if: steps.config.outputs.configured == 'true' && steps.scope.outputs.docs-only != 'true'
         uses: ./.github/actions/check-actor
         with:
           login: ${{ github.event.sender.login }}

@@ -1,0 +1,30 @@
+name: PRの変更範囲の確認
+description: >-
+  PR の変更ファイルがすべて要件ドキュメント（docs/ 配下）かどうかを返す。
+  要件ドキュメントだけの PR は要件レビュー（WF-R2）、それ以外はコードのレビュー（WF4）が扱う。
+inputs:
+  pr-number:
+    required: true
+  token:
+    required: true
+outputs:
+  docs-only:
+    description: 変更がすべて docs/ 配下なら "true"
+    value: ${{ steps.check.outputs.docs-only }}
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        REPO: ${{ github.repository }}
+      run: |
+        files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
+        docs_only=false
+        if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qv '^docs/'; then
+          docs_only=true
+        fi
+        echo "docs-only: $docs_only"
+        echo "docs-only=$docs_only" >> "$GITHUB_OUTPUT"

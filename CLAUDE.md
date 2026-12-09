@@ -42,10 +42,15 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
   - **WF1-1b**：Application Insights から失敗した要求・例外を取得 → AI が issue を「発生状況・影響・再現の手がかり・関係しそうな要件」に整理 → `ai:analyze` を付けて WF2 へ
 - **WF1-2**：アプリのフィードバック（`/api/feedback`）→ Azure Functions（`feedbackRelay`）→ `repository_dispatch`（`feedback`）→ AI が種類（不具合／要望／質問）・要約・手がかりを整理 → 専用 App が `source:feedback` の issue を作成 → WF2 が自動で解析
 - メンバーが issue を直接作成
+- **要件化（上流）**：要件にない要望は、人が `req:draft` を付けて要件にする
+  - **WF-R1**：要望 → AI が要件案（`docs/` の変更）を作り PR を作成。決めきれない点は `docs/open-issues.md` の未決事項にする
+  - **WF-R2**：要件ドキュメントだけの PR を AI がレビュー（テンプレートの欄の抜け・検証できる受け入れ条件か・境界値・用語・矛盾・未決事項）⇄ AI が修正（最大3回）
+  - **【承認】** 管理者が要件の PR をマージ（＝要件の確定）
+  - **WF-R3**：確定した要件ごとに「REQ-xxx を実装する」issue を作成（対象の受け入れ条件を列挙）→ WF2 へ
 
 その後：
 
-- **WF2**：issue 解析 → 要件との照合 → 原因調査 → 実装計画（issue にコメント）。要件で判断できないときは計画を作らず `ai:needs-spec`
+- **WF2**：issue 解析 → 要件との照合 → 原因調査 → 実装計画（issue にコメント）。要件で判断できないときは計画を作らず `ai:needs-spec`（要件化するなら人が `req:draft` を付ける。AI は自動で付けない）
 - **【承認】** 管理者が実装計画を確認し `claude` ラベルを付与
 - **WF3**：実装して PR 作成
 - **WF4**：PR レビュー ⇄ **WF5**：PR 修正（最大3回）
@@ -56,10 +61,14 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 | WF1-1a | Azure のアラート（`repository_dispatch`） | AI は使わない |
 | WF1-1b | 人が `alert:approved` を付与 | 読み取りのみ（Azure のデータはワークフローが取得して渡す） |
 | WF1-2 | アプリのフィードバック（`repository_dispatch`） | 読み取りのみ（フィードバックはデータとして渡す。issue の作成はワークフロー） |
+| WF-R1 | 人が `req:draft` を付与 | `docs/` の編集のみ（docs/ の Markdown 以外が変わっていたら中止。コミット・push・PR 作成はワークフロー） |
+| WF-R2 | 要件ドキュメント（`docs/`）だけの PR の作成・更新 | 読み取りのみ |
+| WF-R2（修正） | `ai:req-needs-fix` ラベル／メンバーの `/ai-fix` コメント（要件ドキュメントだけの PR） | `docs/` の編集のみ（コミット・push はワークフロー） |
+| WF-R3 | 要件書を追加・変更した PR のマージ | AI は使わない |
 | WF2 | メンバーが issue を作成／`ai:analyze` ラベル | 読み取りのみ |
 | WF3 | 人が `claude` ラベルを付与 | `claude/issue-N` ブランチへのコミット・push |
-| WF4 | PR 作成・更新 | 読み取りのみ |
-| WF5 | `ai:needs-fix` ラベル／メンバーの `/ai-fix` コメント | PR ブランチへのコミット・push |
+| WF4 | PR 作成・更新（要件ドキュメントだけの PR を除く） | 読み取りのみ |
+| WF5 | `ai:needs-fix` ラベル／メンバーの `/ai-fix` コメント（要件ドキュメントだけの PR を除く） | PR ブランチへのコミット・push |
 
 ### 安全策（public リポジトリ）
 
@@ -79,7 +88,7 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 |---|---|---|
 | Secret | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token` で発行した OAuth トークン（API キーに切り替える場合は `ANTHROPIC_API_KEY`） |
 | Secret | `AI_APP_PRIVATE_KEY` | 専用 GitHub App の秘密鍵（.pem の中身） |
-| Secret | `SLACK_WEBHOOK_URL` | 任意。Slack Incoming Webhook。未設定なら通知しない（通知：起票承認待ち・フィードバック起票・計画の承認待ち・要件の確認待ち・PR作成・マージ承認待ち・修正上限・デプロイ完了／失敗） |
+| Secret | `SLACK_WEBHOOK_URL` | 任意。Slack Incoming Webhook。未設定なら通知しない（通知：起票承認待ち・フィードバック起票・要件案の作成・要件レビュー結果・要件の確定・計画の承認待ち・要件の確認待ち・PR作成・マージ承認待ち・修正上限・デプロイ完了／失敗） |
 | Variable | `AI_APP_CLIENT_ID` | 専用 GitHub App の Client ID |
 | Variable | `AI_BOT_LOGIN` | 専用 GitHub App のボット名（例 `xxx[bot]`）。AI のコミット作成者名にも使う |
 | Variable | `AI_BOT_ID` | 専用 GitHub App のボットのユーザー ID。AI のコミット作成者（noreply メール）に使う |
@@ -96,9 +105,14 @@ issue を起点に AI（Claude）が「原因分析 → 実装計画 → PR作�
 | `alert:pending` | Azure アラートから起票、管理者の起票承認待ち（WF2 は動かない） |
 | `alert:approved` | 起票の承認 → WF1-1b（アラート情報の整理）→ WF2 |
 | `source:feedback` | アプリのフィードバックから起票（WF1-2） |
+| `req:draft` | 要件化の指示 → WF-R1（要件案の PR を作る） |
+| `ai:req-ready` | 要件案の PR ができた（要件レビュー・確定待ち） |
+| `ai:req-review-ok` | AI の要件レビュー OK（マージ＝要件の確定の承認待ち） |
+| `ai:req-needs-fix` | AI の要件レビューで要修正 → WF-R2（修正） |
+| `source:requirement` | 確定した要件から起票（WF-R3） |
 | `ai:analyze` | 付けると WF2 が解析（外部の人の issue や再解析用） |
 | `ai:plan-ready` | 実装計画ができた（承認待ち） |
-| `ai:needs-spec` | 要件の確認待ち（要件にない・未決事項に関わる issue。要件を確定してから `ai:analyze` で再解析） |
+| `ai:needs-spec` | 要件の確認待ち（要件にない・未決事項に関わる issue。`req:draft` で要件化するか、要件を確定してから `ai:analyze` で再解析） |
 | `claude` | 実装計画の承認 → WF3 |
 | `ai:needs-fix` | AI レビューで要修正 → WF5 |
 | `ai:review-ok` | AI レビュー OK（マージ承認待ち） |
