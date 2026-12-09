@@ -76,7 +76,7 @@ jobs:
             git switch -c "$BRANCH"
           fi
           # 次の番号は main を基準に決める（作業ブランチで作った案を直すときも番号がずれないように）
-          last_req=$(git ls-tree --name-only origin/main docs/requirements/ | sed -n -E 's#.*/REQ-([0-9]+)_.*#\1#p' | sort -n | tail -1)
+          last_req=$(git -c core.quotePath=false ls-tree --name-only origin/main docs/requirements/ | sed -n -E 's#.*/REQ-([0-9]+)_.*#\1#p' | sort -n | tail -1)
           last_q=$(git show origin/main:docs/open-issues.md | grep -o -E 'Q-[0-9]+' | sed 's/Q-//' | sort -n | tail -1)
           printf 'next_req=REQ-%03d\n' $((10#${last_req:-0} + 1)) >> "$GITHUB_OUTPUT"
           printf 'next_q=Q-%03d\n' $((10#${last_q:-0} + 1)) >> "$GITHUB_OUTPUT"
