@@ -64,9 +64,9 @@ jobs:
           neutralize() { sed -e 's/@/＠/g' -e 's/</＜/g' -e 's/>/＞/g'; }
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
             --jq '.[] | select(.status != "removed")
-                  | select(.filename | test("^docs/requirements/REQ-[0-9]+_.+\\.md$"))
+                  | select(.filename | test("^docs/requirements/REQ-[0-9]+_.+[.]md$"))
                   | select(.filename | test("/REQ-000_") | not)
-                  | {filename, patch: (.patch // "")}' -c > "$RUNNER_TEMP/files.jsonl"
+                  | {filename, patch: (.patch // "")} | tojson' > "$RUNNER_TEMP/files.jsonl"
           if [ ! -s "$RUNNER_TEMP/files.jsonl" ]; then
             echo "要件書の追加・変更はありません"
             exit 0
