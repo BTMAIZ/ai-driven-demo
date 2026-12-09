@@ -1,7 +1,7 @@
 # デプロイ：main への push（PR のマージ）で、lint・テスト・ビルドに合格したら Azure App Service へデプロイする
 #
 # 認証は OIDC（Entra ID アプリのフェデレーション資格情報）。キーやパスワードは使わない。
-#   - フェデレーション資格情報のサブジェクトは main ブランチに限定（repo:<owner>/<repo>:ref:refs/heads/main）
+#   - フェデレーション資格情報のサブジェクトは main ブランチに限定（repo:<owner>@<ID>/<repo>@<ID>:ref:refs/heads/main）
 #   - Entra ID アプリに付けた権限は、この Web App の「Website Contributor」だけ
 #   - ID は GitHub の Variables：AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID / AZURE_WEBAPP_NAME
 name: Deploy
@@ -12,6 +12,8 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
+      - "infra/**"
+      - "scripts/**"
   workflow_dispatch:
 
 concurrency:
