@@ -70,6 +70,6 @@ node -e '
   console.error(`   GITHUB_APP_CLIENT_ID=${r.client_id}`);
   console.error(`   GITHUB_APP_SLUG=${r.slug}`);
   console.error(`   App の設定画面：${r.html_url}`);
-' "$RESULT" "$KEY_OUT"
+' "$RESULT" "$(winpath "$KEY_OUT")"
 rm -f "$RESULT"
 info "秘密鍵を保存しました：$KEY_OUT（中身は表示していません）"

@@ -42,6 +42,8 @@ winpath() {
 
 # 一時ディレクトリ（終了時に消す）
 TMP_DIR="$(mktemp -d)"
+# node など Windows のプログラムにも渡すため、C:/... の形にする（MSYS_NO_PATHCONV=1 では自動で変換されない）
+command -v cygpath >/dev/null 2>&1 && TMP_DIR="$(cygpath -m "$TMP_DIR")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 # JSON ファイルから値を取り出す（jq がない環境でも動くように node を使う）
