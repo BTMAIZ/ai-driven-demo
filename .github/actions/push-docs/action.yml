@@ -31,7 +31,8 @@ runs:
         MESSAGE: ${{ inputs.message }}
       run: |
         git add -A
-        changed=$(git diff --cached --name-only)
+        # 日本語のファイル名がエスケープされないようにする（core.quotePath=false）
+        changed=$(git -c core.quotePath=false diff --cached --name-only)
         if [ -z "$changed" ]; then
           echo "変更はありません"
           echo "pushed=false" >> "$GITHUB_OUTPUT"
