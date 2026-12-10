@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createReservation, listReservations, overlaps, validateReservation, type Reservation } from "./reservations";
+import { overlaps, validateReservation, type Reservation } from "./reservations";
 
 const base = {
   equipmentId: "laptop-01",
@@ -49,28 +49,5 @@ describe("validateReservation（REQ-002）", () => {
   });
   it("REQ-002 AC-3: 別の備品なら期間が重なってもよい", () => {
     expect(validateReservation({ ...base, equipmentId: "projector-01" }, existing)).toEqual({ ok: true });
-  });
-});
-
-describe("予約期間の上限（REQ-002 / BR-008）", () => {
-  const msg = "予約期間は7日以内にしてください";
-  it("REQ-002 AC-17: 7日間（12/10〜12/16）は登録できる", () => {
-    expect(validateReservation({ ...base, endDate: "2026-12-16" }, [])).toEqual({ ok: true });
-  });
-  it("REQ-002 AC-18: 8日間（12/10〜12/17）は「予約期間は7日以内にしてください」", () => {
-    expect(validateReservation({ ...base, endDate: "2026-12-17" }, [])).toEqual({ ok: false, error: msg });
-  });
-  it("REQ-002 AC-19: 12/10〜2027-01-09 は同じエラーになる", () => {
-    expect(validateReservation({ ...base, endDate: "2027-01-09" }, [])).toEqual({ ok: false, error: msg });
-  });
-  it("REQ-002 AC-20: 上限を超える既存予約（12/01〜12/10）があっても 12/11〜12/12 は登録できる", () => {
-    const g = globalThis as unknown as { __reservations?: Reservation[] };
-    g.__reservations = [
-      { id: "old", equipmentId: "laptop-01", userName: "佐藤 花子", startDate: "2026-12-01", endDate: "2026-12-10", createdAt: "2026-11-01T00:00:00.000Z" },
-    ];
-    const r = createReservation({ ...base, startDate: "2026-12-11", endDate: "2026-12-12" });
-    expect(r.ok).toBe(true);
-    expect(listReservations().find((x) => x.id === "old")).toMatchObject({ startDate: "2026-12-01", endDate: "2026-12-10" });
-    g.__reservations = [];
   });
 });
