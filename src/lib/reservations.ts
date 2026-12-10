@@ -20,24 +20,12 @@ export type ValidationResult =
   | { ok: true }
   | { ok: false; error: string };
 
-/** 予約期間の上限（日数）。開始日・終了日を含めて数える（BR-008） */
-export const MAX_RESERVATION_DAYS = 7;
-
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isValidDate(value: string): boolean {
   if (!DATE_PATTERN.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-}
-
-/** 開始日・終了日を含む日数（BR-001）。両方とも有効な日付であること */
-export function countDays(startDate: string, endDate: string): number {
-  const toUtc = (v: string) => {
-    const [y, m, d] = v.split("-").map(Number);
-    return Date.UTC(y, m - 1, d);
-  };
-  return (toUtc(endDate) - toUtc(startDate)) / 86400000 + 1;
 }
 
 /** 期間が1日でも重なっていれば true（終了日を含む） */
@@ -64,11 +52,6 @@ export function validateReservation(
   }
   if (input.startDate > input.endDate) {
     return { ok: false, error: "終了日は開始日以降にしてください" };
-  }
-  // 上限は新しい登録だけに適用する。既存の予約の日数は見ない（AC-20）
-  // ［未決：Q-006］複数の誤りがあるときの確認の順番は未決。この位置は仮置き
-  if (countDays(input.startDate, input.endDate) > MAX_RESERVATION_DAYS) {
-    return { ok: false, error: "予約期間は7日以内にしてください" };
   }
   const conflict = existing.find(
     (r) => r.equipmentId === input.equipmentId && overlaps(r, input),

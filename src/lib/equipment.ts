@@ -7,11 +7,10 @@ export type Equipment = {
   description: string;
 };
 
-export const CATEGORY_LABELS: Record<CategoryId, { label: string }> = {
+export const CATEGORY_LABELS: Partial<Record<CategoryId, { label: string }>> = {
   pc: { label: "PC" },
   av: { label: "映像・音響" },
   accessory: { label: "周辺機器" },
-  display: { label: "ディスプレイ" },
 };
 
 export const EQUIPMENT: Equipment[] = [
@@ -58,5 +57,5 @@ export function findEquipment(id: string): Equipment | undefined {
 }
 
 export function categoryLabel(category: CategoryId): string {
-  return CATEGORY_LABELS[category].label;
+  return CATEGORY_LABELS[category]!.label;
 }
